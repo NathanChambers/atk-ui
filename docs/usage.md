@@ -101,6 +101,22 @@ JSON output describes the visible screen and available actions. Scene output con
 
 The **Grayscale** and **Gaze** viewer modes inspect the same native frame. A gaze study is authored with `gaze_set`, using rectangles in design pixels, scores from 0 to 100, and an optional ordered path. It applies to a particular preview state.
 
+## Check a brief
+
+Use `session_check` when the brief names an expected destination or exact copy. Keep the expectations in a request derived from the brief so they can catch an authored flow that consistently leads to the wrong screen.
+
+```json
+{"command":"session_check","checks":[
+  {"id":"ready-route","screen":"queue","kind":"route","target":"open-ready","expect":"ready"},
+  {"id":"hold-status","screen":"queue","kind":"text","target":"hold-status","expect":"On hold / Do not start"},
+  {"id":"queue-actions","screen":"queue","kind":"distinct_action_labels"}
+]}
+```
+
+Supply 1–128 checks with unique lowercase IDs. Each check begins from the named screen with default controls. A route presses a single action by ID and compares the resulting screen ID. A text check compares the exact authored text on a visible element, including `instance/child` component IDs. A label check reports repeated nonempty labels on visible press actions on that screen, ignoring case and surrounding whitespace.
+
+The result includes `revision`, `checked`, `passed`, and an array of `findings` with expected and observed values. Missing screens, missing targets and mismatches fail their assertions. Repeated labels are warnings and allow `passed: true`. Malformed requests fail before checks run. The session and live preview stay unchanged. Use rendered review for occlusion, legibility, and what a person can infer from an action label. Use `session_validate` for structural validation.
+
 ## Workspace appearance
 
 Import a PNG, register its fixed edges in left, top, right, bottom order, then reference the patch from an element or a shared style. The renderer preserves the corners and stretches the center and edges as needed.

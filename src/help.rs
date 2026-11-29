@@ -6,6 +6,7 @@ pub fn execute(request: &Value, mut catalog: Value) -> Result<Value, String> {
     let topics = json!({
         "workflow": "Quickstart",
         "command-api": "Usage and command reference",
+        "brief-checks": "Check a brief",
         "batch-commands": "CLI command conventions",
         "recording-and-replay": "Debug recordings and replay"
     });
@@ -21,6 +22,7 @@ pub fn execute(request: &Value, mut catalog: Value) -> Result<Value, String> {
         catalog["tasks"] = json!({
             "get_started": ["workflow", "command-api"],
             "run_commands": ["batch-commands"],
+            "check_brief": ["brief-checks"],
             "record_and_replay": ["recording-and-replay"]
         });
         catalog["read_topic"] = json!({"command": "help", "topic": "workflow"});

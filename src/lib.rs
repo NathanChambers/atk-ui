@@ -1,4 +1,5 @@
 mod compare;
+mod checks;
 mod help;
 pub mod native;
 pub mod preview;

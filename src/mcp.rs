@@ -29,6 +29,22 @@ pub fn example_tool(name: &str, example: &Value) -> Value {
     tool(name, json!({"type":"object","properties":properties}))
 }
 
+pub fn session_check_tool() -> Value {
+    let id = json!({"type":"string","pattern":"^[a-z0-9][a-z0-9_-]{0,63}$"});
+    let target = json!({"type":"string","pattern":"^[a-z0-9][a-z0-9_-]{0,63}(/[a-z0-9][a-z0-9_-]{0,63})?$"});
+    let checks = json!({"type":"array","minItems":1,"maxItems":128,"items":{"oneOf":[
+        {"type":"object","additionalProperties":false,"required":["id","screen","kind","target","expect"],
+            "properties":{"id":id,"screen":id,"kind":{"const":"route"},"target":id,"expect":id}},
+        {"type":"object","additionalProperties":false,"required":["id","screen","kind","target","expect"],
+            "properties":{"id":id,"screen":id,"kind":{"const":"text"},"target":target,"expect":{"type":"string"}}},
+        {"type":"object","additionalProperties":false,"required":["id","screen","kind"],
+            "properties":{"id":id,"screen":id,"kind":{"const":"distinct_action_labels"}}}
+    ]}});
+    json!({"name":"session_check",
+        "description":"Check brief-defined routes and visible authored text. Repeated action labels produce advisory findings. Reads the saved design without changing the preview.",
+        "inputSchema":{"type":"object","properties":{"checks":checks},"required":["checks"]}})
+}
+
 pub fn batch_tool(name: &str) -> Value {
     json!({
         "name": name,

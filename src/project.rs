@@ -309,6 +309,7 @@ impl Project {
                 Ok(metadata)
             }
             "session_validate" => edits::validate(&self.read(id)?),
+            "session_check" => crate::checks::check(self.read(id)?, request),
             "session_duplicate" => self.duplicate_session(id, request),
             "element_inspect" => {
                 let snapshot = render::snapshot(&self.read_render_view(id, request)?)?;
@@ -1137,6 +1138,11 @@ fn help() -> Value {
         "help":{"topic":"help topic or exact command ID","all":false,"offset":0,"limit":32},
         "session_start": {"name":"optional workspace name"},
         "session_inspect": {}, "project_list": {}, "session_validate": {},
+        "session_check": {"checks":[
+            {"id":"open-details","screen":"home","kind":"route","target":"next","expect":"details"},
+            {"id":"hold-copy","screen":"details","kind":"text","target":"status","expect":"Do not start"},
+            {"id":"action-labels","screen":"home","kind":"distinct_action_labels"}
+        ]},
         "screen_set": {"id":"screen","width":1080,"height":1920,"canvasMode":"fixed_aspect | content_height","label":"optional","background":"optional hex color"},
         "screen_entry_set": {"id":"screen"},
         "element_set": {"id":"element","screen":"screen","type":"panel | text | sprite | button | input | checkbox | select | hotspot",
@@ -1247,6 +1253,86 @@ mod command_tests {
         assert_eq!(section["title"], "Quickstart");
         assert_eq!(section["next_offset"], 1);
         Ok(())
+    }
+
+    #[test]
+    fn brief_checks_use_default_screen_state_without_writing() -> Result<()> {
+        let path = env_test_path()?;
+        let result = (|| {
+            let project = Project::new(&path);
+            let session = "fixture";
+            for command in [
+                json!({"command":"session_start"}),
+                json!({"command":"screen_set","id":"home","width":300,"height":200}),
+                json!({"command":"screen_set","id":"details","width":300,"height":200}),
+                json!({"command":"component_set","id":"badge","elements":[
+                    {"id":"caption","type":"text","text":"Default","x":0,"y":0,"width":100,"height":24}]}),
+                json!({"command":"element_set","screen":"home","id":"status","type":"component",
+                    "component":"badge","x":0,"y":0,"overrides":{"caption":{"text":"On hold"}}}),
+                json!({"command":"element_set","screen":"home","id":"open","type":"button","text":"  Open job  ",
+                    "x":0,"y":25,"width":100,"height":40,"action":{"type":"navigate","screen":"details"}}),
+                json!({"command":"element_set","screen":"home","id":"other","type":"button","text":"OPEN JOB",
+                    "x":120,"y":25,"width":100,"height":40,"action":{"type":"navigate","screen":"home"}}),
+                json!({"command":"element_set","screen":"home","id":"show","type":"checkbox","text":"Show details","key":"show",
+                    "x":0,"y":70,"width":100,"height":25}),
+                json!({"command":"element_set","screen":"home","id":"hidden","type":"text","text":"Hidden details",
+                    "when":{"key":"show","equals":true},"x":0,"y":110,"width":100,"height":25}),
+                json!({"command":"preview_action","target":"show","value":true}),
+                json!({"command":"preview_action","target":"open"}),
+            ] {
+                project.execute(session, &command)?;
+            }
+            let design = project.sessions().join("fixture.json");
+            let preview = project.preview_path(session);
+            let saved = fs::read(&design)?;
+            let cursor = fs::read(&preview)?;
+            let reopened = Project::new(&path);
+
+            let advisory = reopened.execute(session, &json!({"command":"session_check","checks":[
+                {"id":"route","screen":"home","kind":"route","target":"open","expect":"details"},
+                {"id":"copy","screen":"home","kind":"text","target":"status/caption","expect":"On hold"},
+                {"id":"labels","screen":"home","kind":"distinct_action_labels"}
+            ]}))?;
+            assert_eq!(advisory["passed"], true);
+            assert_eq!(advisory["checked"], 3);
+            assert_eq!(advisory["findings"], json!([{
+                "id":"labels","screen":"home","kind":"distinct_action_labels",
+                "expected":"distinct nonempty action labels",
+                "observed":[{"label":"open job","targets":["open","other"]}],"severity":"warning"
+            }]));
+
+            let failed = reopened.execute(session, &json!({"command":"session_check","checks":[
+                {"id":"wrong-route","screen":"home","kind":"route","target":"open","expect":"home"},
+                {"id":"wrong-copy","screen":"home","kind":"text","target":"status/caption","expect":"Ready"},
+                {"id":"hidden-copy","screen":"home","kind":"text","target":"hidden","expect":"Hidden details"},
+                {"id":"missing-action","screen":"home","kind":"route","target":"missing","expect":"details"},
+                {"id":"missing-screen","screen":"missing","kind":"distinct_action_labels"}
+            ]}))?;
+            assert_eq!(failed["passed"], false);
+            assert_eq!(failed["findings"].as_array().unwrap().len(), 5);
+            assert_eq!(failed["findings"][0]["observed"], "details");
+            assert_eq!(failed["findings"][1]["observed"], "On hold");
+            assert_eq!(failed["findings"][2]["observed"], Value::Null);
+            assert!(failed["findings"][3]["observed"]["error"].is_string());
+            assert_eq!(failed["findings"][4]["severity"], "error");
+
+            let copy_check = json!({"id":"copy","screen":"home","kind":"text","target":"status/caption","expect":"On hold"});
+            for checks in [
+                json!([]),
+                json!(vec![copy_check.clone(); 129]),
+                json!([copy_check.clone(), copy_check.clone()]),
+                json!([{"id":"copy","screen":"home","kind":"text","target":"status/caption","expect":123}]),
+                json!([{"id":"route","screen":"home","kind":"route","target":"open"}]),
+                json!([{"id":"labels","screen":"home","kind":"distinct_action_labels","target":null}]),
+            ] {
+                assert!(reopened.execute(session, &json!({"command":"session_check","checks":checks})).is_err());
+            }
+            assert_eq!(fs::read(design)?, saved);
+            assert_eq!(fs::read(preview)?, cursor);
+            Ok(())
+        })();
+        fs::remove_dir_all(path)?;
+        result
     }
 
     #[test]

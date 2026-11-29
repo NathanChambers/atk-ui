@@ -95,7 +95,13 @@ fn run() -> Result<()> {
         let help = project.execute(&session, &json!({"command":"help"}))?;
         let mut catalog: Vec<_> = help.as_object().unwrap().iter()
             .filter(|(name, value)| value.is_object() && !matches!(name.as_str(), "appearance" | "component_instance" | "tasks" | "read_topic" | "all_topics"))
-            .map(|(name, example)| mcp::example_tool(name, example))
+            .map(|(name, example)| {
+                if name == "session_check" {
+                    mcp::session_check_tool()
+                } else {
+                    mcp::example_tool(name, example)
+                }
+            })
             .collect();
         catalog.push(mcp::batch_tool("run_batch"));
         if commands {

@@ -1,8 +1,9 @@
 use crate::{
     Result, native, preview,
-    project::{Document, encode_base64},
+    project::{Document, Screen, encode_base64},
 };
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 pub const CSS: &str = include_str!("../web/viewer.css");
 pub const RENDERER: &str = include_str!("../web/render.js");
@@ -10,6 +11,12 @@ pub const VIEWER: &str = include_str!("../web/viewer.js");
 pub const FLOW: &str = include_str!("../web/flow.js");
 pub const INDEX: &str = include_str!("../web/index.html");
 pub const POLICY: &str = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none';";
+
+pub(crate) fn visible_elements(document: &Document, screen: &Screen, values: &BTreeMap<String, Value>) -> Result<Vec<Value>> {
+    let mut elements = document.expand_elements(screen)?;
+    elements.retain(|element| preview::visible(element, values));
+    Ok(elements)
+}
 
 pub fn snapshot(document: &Document) -> Result<Value> {
     let mut elements = Vec::new();
@@ -21,10 +28,7 @@ pub fn snapshot(document: &Document) -> Result<Value> {
     if let Some(id) = preview::screen_id(document) {
         let screen = document.screen(id)?;
         let values = preview::control_values(document, screen);
-        for element in &document.expand_elements(screen)? {
-            if !preview::visible(element, &values) {
-                continue;
-            }
+        for element in &visible_elements(document, screen, &values)? {
             let mut node = element.clone();
             let appearance = document.resolved_appearance(element)?;
             if let Some(id) = appearance["patch"].as_str() {
