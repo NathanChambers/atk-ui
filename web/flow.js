@@ -15,6 +15,8 @@ function createFlowBoard(host, controls) {
   let x = 0;
   let y = 0;
   let zoom = 1;
+  let selectedFrame = null;
+  let selectedElement = null;
   let dispose = [];
   const pointers = new Map();
   let resolutionCheck = 0;
@@ -119,7 +121,16 @@ function createFlowBoard(host, controls) {
     event.preventDefault();
   });
 
+  function select(frame, element = null) {
+    selectedFrame = frame;
+    selectedElement = element;
+    for (const card of world.querySelectorAll('[data-flow-frame]')) {
+      card.toggleAttribute('data-selected', card.dataset.flowFrame === frame);
+    }
+  }
+
   function focusFrame(frame) {
+    select(frame.id);
     const availableHeight = Math.max(1, viewport.clientHeight - 96);
     const frameHeight = frame.previewHeight + FLOW_CAPTION_HEIGHT;
     zoom = Math.max(0.12, Math.min(1.45, (viewport.clientWidth - 32) / frame.previewWidth, availableHeight / frameHeight));
@@ -129,10 +140,11 @@ function createFlowBoard(host, controls) {
     world.querySelector(`[data-flow-frame="${frame.id}"]`)?.focus({ preventScroll: true });
   }
 
-  return function show(snapshot, mode) {
+  function show(snapshot, mode) {
     const key = snapshot ? `${snapshot.id}/${snapshot.revision}` : '';
     if (key && identity === key && selectedMode === mode) return;
     const newBoard = identity !== key;
+    if (newBoard) select(null);
     identity = key;
     selectedMode = mode;
     const authored = snapshot?.flow;
@@ -202,6 +214,7 @@ function createFlowBoard(host, controls) {
       preview.className = 'flow-card-preview';
       preview.textContent = 'Rendering…';
       card.append(title, preview);
+      title.addEventListener('pointerdown', () => select(frame.id));
       world.append(card);
       const placement = { ...frame, previewWidth: FLOW_CARD_WIDTH, previewHeight: FLOW_CARD_HEIGHT };
       cards.set(frame.id, placement);
@@ -224,6 +237,7 @@ function createFlowBoard(host, controls) {
       state.then(frameSnapshot => {
         if (!card.isConnected) return;
         const screen = frameSnapshot.screen;
+        placement.screenId = screen?.id;
         const landscape = screen && screen.width > screen.height;
         if (screen && (landscape || frame.screen)) {
           const { width: screenWidth, height: screenHeight } = screen;
@@ -239,6 +253,20 @@ function createFlowBoard(host, controls) {
             fittedTransform = world.style.transform;
           }
         }
+        preview.addEventListener('pointerdown', event => {
+          if (event.button !== 0 || event.target.closest('.flow-zone') || !screen) return;
+          const rect = preview.getBoundingClientRect();
+          const contentHeight = screen.canvasMode === 'content_height';
+          const scale = Math.min(rect.width / screen.width, contentHeight ? Infinity : rect.height / screen.height);
+          const insetX = (rect.width - screen.width * scale) / 2;
+          const insetY = contentHeight ? 0 : (rect.height - screen.height * scale) / 2;
+          const x = (event.clientX - rect.left - insetX) / scale;
+          const y = (event.clientY - rect.top - insetY) / scale;
+          const hit = [...screen.elements].reverse().find(node =>
+            x >= node.x && x <= node.x + node.width && y >= node.y && y <= node.y + node.height
+          );
+          select(frame.id, hit?.id);
+        });
         const outgoing = board.edges.filter(edge => edge.from === frame.id);
         renderer(frameSnapshot, mode, authored ? query + '&thumb=1' : 'thumb=1');
         scheduleResolutionCheck();
@@ -252,7 +280,27 @@ function createFlowBoard(host, controls) {
       fit();
       fittedTransform = world.style.transform;
     }
+    select(selectedFrame, selectedElement);
+  }
+
+  show.capture = () => ({
+    frame: selectedFrame,
+    screen: cards.get(selectedFrame)?.screenId ?? null,
+    element: selectedElement,
+    viewport: { x, y, zoom, width: viewport.clientWidth, height: viewport.clientHeight }
+  });
+  show.restore = (context, stale = false) => {
+    const viewport = context.viewport;
+    if (viewport && [viewport.x, viewport.y, viewport.zoom].every(Number.isFinite)) {
+      x = viewport.x;
+      y = viewport.y;
+      zoom = Math.max(0.12, Math.min(3, viewport.zoom));
+      place();
+    }
+    if (cards.has(context.frame)) select(context.frame, stale ? null : context.element);
+    else select(null);
   };
+  return show;
 }
 
 function addInteractionZones(preview, placement, snapshot, edges, highlight, activate) {

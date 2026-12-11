@@ -247,6 +247,7 @@ fn handle(
     events: &Arc<SessionEvents>,
 ) -> Result<()> {
     let address = stream.local_addr()?;
+    let local_peer = stream.peer_addr()?.ip().is_loopback();
     let timeout = Some(Duration::from_secs(2));
     stream.set_read_timeout(timeout)?;
     stream.set_write_timeout(timeout)?;
@@ -258,12 +259,15 @@ fn handle(
     let path = request.next().unwrap_or("/");
     let mut revision = None;
     let mut host = None;
-    for header in reader.lines() {
+    let mut headers = BTreeMap::new();
+    let mut duplicate_header = false;
+    for header in reader.by_ref().lines() {
         let header = header?;
         if header.is_empty() {
             break;
         }
         if let Some((key, value)) = header.split_once(':') {
+            duplicate_header |= headers.insert(key.to_ascii_lowercase(), value.trim().to_owned()).is_some();
             if key.eq_ignore_ascii_case("host") {
                 host = Some(value.trim().to_owned());
             } else if key.eq_ignore_ascii_case("if-none-match") {
@@ -280,6 +284,15 @@ fn handle(
             None,
         );
     }
+    let (path, query) = path.split_once('?').unwrap_or((path, ""));
+    if path == "/api/viewer-snapshots" {
+        let (status, body) = if duplicate_header {
+            ("400 Bad Request", r#"{"error":"Duplicate request header"}"#.to_owned())
+        } else {
+            atk_ui::viewer_context::http(project, method, query, &headers, address.port(), local_peer, &mut reader)
+        };
+        return respond(&mut stream, status, "application/json", &body, None);
+    }
     if method != "GET" {
         return respond(
             &mut stream,
@@ -289,7 +302,6 @@ fn handle(
             None,
         );
     }
-    let (path, query) = path.split_once('?').unwrap_or((path, ""));
     if path == "/api/events" {
         return start_event_stream(stream, events);
     }
@@ -299,6 +311,7 @@ fn handle(
     }
     let asset = match path {
         "/viewer.css" => Some(("text/css", render::CSS)),
+        "/snapshots.js" => Some(("text/javascript", include_str!("../web/snapshots.js"))),
         "/viewer.js" => Some(("text/javascript", render::VIEWER)),
         "/flow.js" => Some(("text/javascript", render::FLOW)),
         "/render.js" => Some(("text/javascript", render::RENDERER)),

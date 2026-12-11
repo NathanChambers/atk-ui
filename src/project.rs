@@ -121,6 +121,10 @@ impl Project {
         Self { root: root.into() }
     }
 
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
     fn sessions(&self) -> PathBuf {
         self.root.join(".ui").join("sessions")
     }
@@ -270,6 +274,9 @@ impl Project {
         match command {
             "help" => Ok(crate::help::execute(request, help())?),
             "project_list" => Ok(json!(self.list()?)),
+            "list_viewer_sessions" | "viewer_context" | "list_viewer_snapshots" | "viewer_snapshot" => {
+                crate::viewer_context::execute(self, request)
+            }
             "session_inspect" => {
                 let mut document = self.read(id)?;
                 for sprite in &mut document.sprites {
@@ -1172,6 +1179,10 @@ fn help() -> Value {
             "focus":["optional regions or details to check"],
             "expectedDifferences":["optional differences to accept"]
         },
+        "list_viewer_sessions":{},
+        "viewer_context":{"id":"viewer session UUID, optional for one live tab"},
+        "list_viewer_snapshots":{},
+        "viewer_snapshot":{"id":"snapshot UUID"},
         "session_handoff":{"path":"unused output JSON path","expectedRevision":"optional source revision"},
         "asset_inspect":{"kind":"sprite | font | nine_patch","id":"workspace asset ID; omit for default font"},
         "asset_read":{"kind":"sprite | font (embedded only)","id":"asset ID","path":"optional unused output path; returns base64 when omitted"},

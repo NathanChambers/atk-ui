@@ -23,6 +23,7 @@ let revision = null;
 let refreshQueued = false;
 let refreshing = false;
 let retryTimer = null;
+let pendingSnapshot = null;
 
 function updateModeButtons() {
   for (const button of modeButtons) {
@@ -140,7 +141,7 @@ async function refresh() {
 
   if (firstDiscovery) {
     firstDiscovery = false;
-    if (!selected) openWorkspaces();
+    if (!selected && !document.getElementById('snapshot-panel').open) openWorkspaces();
   }
   if (!workspaces.some(workspace => workspace.id === selected)) {
     workspacePath.textContent = selected || 'No workspace selected';
@@ -171,6 +172,7 @@ async function refresh() {
   displayed = id;
   revision = response.headers.get('ETag');
   workspacePath.textContent = snapshot.name;
+  if (pendingSnapshot?.session === id) restoreSnapshot();
 }
 
 function requestRefresh() {
@@ -202,6 +204,28 @@ function connectEvents() {
     if (events.readyState === EventSource.CLOSED) setTimeout(connectEvents, 1000);
   });
 }
+
+function restoreSnapshot() {
+  const context = pendingSnapshot;
+  pendingSnapshot = null;
+  if (modeButtons.some(button => button.dataset.renderMode === context.mode)) {
+    modeButtons.find(button => button.dataset.renderMode === context.mode).click();
+  }
+  showFlow.restore(context, context.revision !== currentSnapshot?.revision);
+}
+
+installViewerSnapshots('atk-ui', () => currentSnapshot && ({
+  screen: currentSnapshot.screen?.id ?? null,
+  ...showFlow.capture(),
+  session: currentSnapshot.id,
+  revision: currentSnapshot.revision,
+  mode
+}), context => {
+  if (!workspaces.some(workspace => workspace.id === context.session)) throw Error('The saved workspace is unavailable.');
+  pendingSnapshot = context;
+  if (currentSnapshot?.id === context.session) restoreSnapshot();
+  else chooseWorkspace(context.session);
+});
 
 requestRefresh();
 setInterval(requestRefresh, 2000);

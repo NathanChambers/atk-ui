@@ -24,6 +24,12 @@ Add the [`atk-ui` skill](.agents/skills/atk-ui/SKILL.md) using your agent's skil
 
 > Mock up a settings screen and a confirmation dialog, connect them, and export a PNG preview.
 
+### Reconnect to a long session job
+
+Select the workspace with `--project DIR --session ID`. Send `batch_submit` with a stable `id` and an ordered array of native `commands`. If the client disconnects before receiving an acknowledgement, send the same ID and commands again or query `batch_status` with the ID. Include `reply: 1` to retrieve the first command's saved response after it finishes. Set `path` on individual export commands and resolve relative paths from the project root.
+
+`editor_lease` can report status, renew the idle interval, pin or unpin the host, or close it after the active job finishes. These controls are also available through MCP. Existing synchronous commands and batches keep their reply formats.
+
 ## Open the viewer
 
 Run `atk-ui` from your project directory. Open the printed URL to see a workspace picker that updates as workspaces are saved. Choose one to explore its flow, or use the folder button to switch.
@@ -42,3 +48,9 @@ The viewer listens on loopback by default. To share the read-only viewer on your
 ## License
 
 [MIT](LICENSE)
+
+### Viewer snapshots
+
+Open **Snapshots** in the local viewer. The name is optional. Use **Copy reference** to paste the snapshot name and ID into an agent conversation. Use **Restore** or **Delete** to manage captures. A capture includes the workspace, render mode, selected flow frame and element, and canvas pan and zoom. Stale revisions clear the restored element selection. Saved snapshots are stored under `.ui/viewer-snapshots`.
+
+The CLI and MCP expose `list_viewer_sessions`, `viewer_context`, `list_viewer_snapshots`, and `viewer_snapshot`. Pass the copied ID to `viewer_snapshot`. `viewer_context` can omit the ID when only one viewer tab is active.

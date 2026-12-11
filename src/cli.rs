@@ -1,4 +1,5 @@
 mod build_identity;
+mod editor_jobs;
 #[allow(dead_code)]
 mod mcp;
 
@@ -7,11 +8,12 @@ mod recording;
 use serde_json::{Value, json};
 use std::{
     env, fs,
+    ffi::OsString,
     io::{self, IsTerminal, Read, Write},
     path::{Path, PathBuf},
     process::ExitCode,
 };
-use atk_ui::{Result, project::Project};
+use atk_ui::{Result, project::{Project, identifier}};
 
 fn main() -> ExitCode {
     if let Err(error) = run() {
@@ -35,6 +37,7 @@ fn run() -> Result<()> {
     let mut debug = false;
     let mut mcp_mode = false;
     let mut commands = false;
+    let mut editor_job_host = false;
     let mut args = env::args().skip(1).peekable();
     if args.peek().is_some_and(|arg| arg == "--replay") {
         args.next();
@@ -59,6 +62,7 @@ fn run() -> Result<()> {
                     "atk-ui-cli [--project DIR] [--session ID] [--batch] [--file FILE | --input FILE | --command JSON] [--output FILE]\nSend one JSON command or an array via stdin. Use --batch to require an array. Use --output for a single export command. Send {{\"command\":\"help\"}} for command discovery."
                 );
                 println!("Use --mcp to serve MCP over stdio or --commands for machine-readable help.");
+                println!("Use batch_submit, batch_status, and editor_lease for reconnectable session jobs.");
                 println!("Use --debug to record requests, replies, and saved session state. Use --replay FILE to read a recording.");
                 return Ok(());
             }
@@ -74,6 +78,7 @@ fn run() -> Result<()> {
             "--debug" if !debug => debug = true,
             "--mcp" => mcp_mode = true,
             "--commands" => commands = true,
+            "--editor-job-host" => editor_job_host = true,
             "--output" | "-o" if output.is_none() => {
                 output = Some(args.next().ok_or("--output requires a path")?);
             }
@@ -90,6 +95,26 @@ fn run() -> Result<()> {
             _ => return Err(format!("Unexpected or repeated argument {arg}").into()),
         }
     }
+    if editor_job_host {
+        let root = fs::canonicalize(&project)?;
+        env::set_current_dir(&root)?;
+        let project = Project::new(root);
+        let directory = editor_session_directory(&project, &session)?;
+        editor_jobs::serve(&directory, move |request| {
+            let mut reply = match execute_with_receipt(&project, &session, &request) {
+                Ok(reply) => reply,
+                Err(error) => return json!({"ok":false,"error":error.to_string()}),
+            };
+            let same_session = reply["result"]["session"].as_str() == Some(session.as_str());
+            let reads_session = request["command"] == "session_inspect";
+            if (same_session || reads_session) && let Some(revision) = reply["result"]["revision"].as_u64() {
+                reply["saved_revision"] = json!(revision);
+            }
+            reply
+        })?;
+        return Ok(());
+    }
+
     if mcp_mode || commands {
         let project = Project::new(project);
         let help = project.execute(&session, &json!({"command":"help"}))?;
@@ -104,6 +129,7 @@ fn run() -> Result<()> {
             })
             .collect();
         catalog.push(mcp::batch_tool("run_batch"));
+        catalog.extend(editor_jobs::tools());
         if commands {
             println!("{}", json!({"tools":catalog}));
             return Ok(());
@@ -195,7 +221,20 @@ fn mcp_execute(project: &Project, session: &str, name: &str, arguments: &Value) 
     if name == "run_batch" {
         return Ok(mcp::run_batch(mcp::batch_commands(arguments)?, execute));
     }
-    execute(&mcp::native_command(name, arguments)?)
+    let request = mcp::native_command(name, arguments)?;
+    if editor_jobs::is_control(name) {
+        let directory = editor_session_directory(project, session).map_err(|error| error.to_string())?;
+        let project_root = fs::canonicalize(project.root()).map_err(|error| error.to_string())?;
+        let launch_args = [OsString::from("--project"), project_root.into_os_string(), "--session".into(), session.into()];
+        return editor_jobs::route(&directory, &launch_args, &request);
+    }
+
+    execute(&request)
+}
+
+fn editor_session_directory(project: &Project, session: &str) -> Result<PathBuf> {
+    let session = identifier(session, "Session ID")?;
+    Ok(project.root().join(".ui").join("editor-sessions").join(session))
 }
 
 fn recorded_state(project: &Project, session: &str, request: &Value) -> Value {
