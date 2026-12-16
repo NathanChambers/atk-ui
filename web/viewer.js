@@ -93,7 +93,19 @@ function openWorkspaces() {
   drawWorkspaces();
 }
 
+const tabViews = new Map();
+window.ATKExplorer?.mount({
+  tool: 'ui',
+  assets: () => workspaces.map(({id, name}) => ({id, name})),
+  current: () => selected,
+  version: () => [revision, showFlow.structureVersion()],
+  open: item => chooseWorkspace(item.id),
+  structure: () => showFlow.structure(),
+  select: item => showFlow.focus(item)
+});
+
 function chooseWorkspace(id) {
+  if (currentSnapshot) tabViews.set(currentSnapshot.id, showFlow.capture());
   selected = id;
   const url = new URL(location.href);
   url.searchParams.set('session', id);
@@ -141,7 +153,7 @@ async function refresh() {
 
   if (firstDiscovery) {
     firstDiscovery = false;
-    if (!selected && !document.getElementById('snapshot-panel').open) openWorkspaces();
+    if (!window.ATKExplorer && !selected && !document.getElementById('snapshot-panel').open) openWorkspaces();
   }
   if (!workspaces.some(workspace => workspace.id === selected)) {
     workspacePath.textContent = selected || 'No workspace selected';
@@ -169,6 +181,7 @@ async function refresh() {
 
   currentSnapshot = snapshot;
   renderCurrent();
+  if (displayed !== id && tabViews.has(id)) showFlow.restore(tabViews.get(id));
   displayed = id;
   revision = response.headers.get('ETag');
   workspacePath.textContent = snapshot.name;

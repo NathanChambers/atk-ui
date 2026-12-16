@@ -8,6 +8,8 @@ Build UI mockups and navigation flows with an AI agent. Review the saved design 
 - Review flows on a zoomable canvas and inspect layouts in color, grayscale, or an authored gaze overlay.
 - Export PNG or HTML previews and hand off the design, assets, and reference frames as JSON.
 
+See [instrument replay and physical readability](tools/README.md) for comparing displays against recorded values and reference crops.
+
 ## Install
 
 Install a stable Rust toolchain. From the atk-ui source checkout, run:
@@ -54,3 +56,13 @@ The viewer listens on loopback by default. To share the read-only viewer on your
 Open **Snapshots** in the local viewer. The name is optional. Use **Copy reference** to paste the snapshot name and ID into an agent conversation. Use **Restore** or **Delete** to manage captures. A capture includes the workspace, render mode, selected flow frame and element, and canvas pan and zoom. Stale revisions clear the restored element selection. Saved snapshots are stored under `.ui/viewer-snapshots`.
 
 The CLI and MCP expose `list_viewer_sessions`, `viewer_context`, `list_viewer_snapshots`, and `viewer_snapshot`. Pass the copied ID to `viewer_snapshot`. `viewer_context` can omit the ID when only one viewer tab is active.
+
+## Responsive browser review
+
+For local web projects run `atk ui --responsive responsive.json` from the project root. Use Node with Playwright and Chromium installed, or set ATK_PLAYWRIGHT to the module path and ATK_CHROMIUM to the executable. Standalone usage is `atk-ui-cli --project DIR --responsive responsive.json`.
+
+```json
+{"file":"index.html","min":320,"max":1440,"step":1,"height":900,"views":[{"hash":"gallery","ready":".card"}],"overflow":".card,.label","alignment":[{"container":".card","child":"img","top":0,"tolerance":1}]}
+```
+
+Choose selectors that express the intended layout. Omit top to compare sibling offsets. Views can override alignment. Inspect the first capture per failing range in the temporary directory. Failure exits nonzero. Use targeted interaction tests for state changes and review representative screenshots for visual quality.

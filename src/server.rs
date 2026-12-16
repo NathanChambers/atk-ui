@@ -1,3 +1,5 @@
+#[path = "../web/explorer.rs"]
+mod explorer;
 mod build_identity;
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -308,6 +310,12 @@ fn handle(
     if path == "/" {
         let page = render::INDEX.replace("__VIEWER_GENERATION__", viewer_generation());
         return respond(&mut stream, "200 OK", "text/html", &page, None);
+    }
+    if path == "/api/explorer" {
+        return respond(&mut stream, "200 OK", "application/json", &explorer::snapshot(project.root(), "ui"), None);
+    }
+    if path == "/explorer.js" {
+        return respond(&mut stream, "200 OK", "text/javascript", include_str!("../web/explorer.js"), None);
     }
     let asset = match path {
         "/viewer.css" => Some(("text/css", render::CSS)),

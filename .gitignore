@@ -5,3 +5,23 @@
 # Build output and local browser artifacts.
 /target/
 /.playwright-mcp/
+
+# Local project state, trials and diagnostics
+/.atk/
+/.audio/
+/.cad/
+/.mesh/
+/.vector/
+/.workspace/
+/.workspaces/
+/.studio/
+/.temp/
+/sessions/
+/workspaces/
+/examples/
+/artifacts/
+/project.json
+/*.log
+*.stackdump
+__pycache__/
+/node_modules/

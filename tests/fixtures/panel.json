@@ -1,0 +1,122 @@
+{
+  "session": "test-panel",
+  "screen": "drive",
+  "width_mm": 420,
+  "eye_distance_mm": 736,
+  "bindings": {
+    "speed": {
+      "field": "speed",
+      "format": ".0f"
+    },
+    "mode": {
+      "field": "mode"
+    },
+    "charge": {
+      "field": "charge",
+      "suffix": "%",
+      "region_px": [
+        615,
+        17,
+        815,
+        86
+      ]
+    }
+  },
+  "template": {
+    "width": 840,
+    "height": 148,
+    "background": "#102125",
+    "elements": [
+      {
+        "type": "text",
+        "id": "mode",
+        "x": 26,
+        "y": 43,
+        "width": 168,
+        "height": 60,
+        "text": "PARK",
+        "appearance": {
+          "fontSize": 32,
+          "ink": [
+            250,
+            185,
+            76,
+            255
+          ]
+        }
+      },
+      {
+        "type": "text",
+        "id": "speed",
+        "x": 226,
+        "y": 4,
+        "width": 168,
+        "height": 134,
+        "text": "0",
+        "appearance": {
+          "fontSize": 106,
+          "ink": [
+            244,
+            248,
+            235,
+            255
+          ]
+        }
+      },
+      {
+        "type": "text",
+        "id": "units",
+        "x": 396,
+        "y": 64,
+        "width": 132,
+        "height": 58,
+        "text": "km/h",
+        "appearance": {
+          "fontSize": 30,
+          "ink": [
+            198,
+            221,
+            220,
+            255
+          ]
+        }
+      },
+      {
+        "type": "text",
+        "id": "charge",
+        "x": 619,
+        "y": 17,
+        "width": 196,
+        "height": 80,
+        "text": "82%",
+        "appearance": {
+          "fontSize": 52,
+          "ink": [
+            122,
+            219,
+            201,
+            255
+          ]
+        }
+      },
+      {
+        "type": "text",
+        "id": "legend",
+        "x": 622,
+        "y": 86,
+        "width": 175,
+        "height": 51,
+        "text": "BATTERY",
+        "appearance": {
+          "fontSize": 23,
+          "ink": [
+            198,
+            221,
+            220,
+            255
+          ]
+        }
+      }
+    ]
+  }
+}

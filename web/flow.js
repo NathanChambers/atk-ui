@@ -238,6 +238,7 @@ function createFlowBoard(host, controls) {
         if (!card.isConnected) return;
         const screen = frameSnapshot.screen;
         placement.screenId = screen?.id;
+        placement.screen = screen;
         const landscape = screen && screen.width > screen.height;
         if (screen && (landscape || frame.screen)) {
           const { width: screenWidth, height: screenHeight } = screen;
@@ -299,6 +300,17 @@ function createFlowBoard(host, controls) {
     }
     if (cards.has(context.frame)) select(context.frame, stale ? null : context.element);
     else select(null);
+  };
+  show.structureVersion = () => [...cards.values()].map(frame => frame.screenId);
+  show.structure = () => [...cards.values()].map(frame => ({
+    id: frame.id, name: frame.title || frame.screenId || frame.id,
+    children: (frame.screen?.elements || []).map(item => ({id: frame.id+'/'+item.id, name: item.label || item.id, frame: frame.id, element:item.id}))
+  }));
+  show.focus = item => {
+    const frame = cards.get(item.frame || item.id);
+    if (!frame) return;
+    focusFrame(frame);
+    if (item.frame) select(frame.id, item.element);
   };
   return show;
 }

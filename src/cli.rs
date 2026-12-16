@@ -15,7 +15,44 @@ use std::{
 };
 use atk_ui::{Result, project::{Project, identifier}};
 
+mod discovery;
 fn main() -> ExitCode {
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--interfaces")) {
+        if let Err(error) = discovery::interfaces() {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+        return std::process::ExitCode::SUCCESS;
+    }
+    if std::env::args_os().skip(1).eq([std::ffi::OsStr::new("--discover")]) {
+        if let Err(error) = discovery::discover() {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+        return std::process::ExitCode::SUCCESS;
+    }
+    if std::env::args_os().skip(1).eq([std::ffi::OsStr::new("--manifest")]) {
+        let manifest = serde_json::json!({
+            "editor": {"schema":1,"scope":"session","actions":["status","renew","pin","unpin","close_when_idle"],"transport":"editor_lease"},
+            "interfaces": {"schema":1,"args":["--interfaces","SESSION"],"root":"cwd"},
+            "exchange": {
+                "schema": 1,
+                "inputs": [{"format":"image/png","command":"sprite_import","mode":"file","usage":"Pass id and project-relative PNG path. Copies image data into the session."}],
+                "outputs": [{"format":"image/png","command":"session_render","usage":"Set format to png and path to a project-relative output file."}]
+            },
+            "discovery": {"schema":1,"args":["--discover"],"root":"cwd"},
+            "schema": 1,
+            "id": "ui",
+            "version": env!("CARGO_PKG_VERSION"),
+            "capabilities": ["screen.design", "screen.render", "flow.preview"],
+            "produces": ["image/png", "text/html"],
+            "consumes": ["application/json", "image/png"],
+            "usage": "atk-ui-cli --session forecast --file recipes/display.json. Include session_render with format png and a project-relative path."
+        });
+        println!("{manifest}");
+        return ExitCode::SUCCESS;
+    }
+
     if let Err(error) = run() {
         let reply = json!({"ok":false,"error":error.to_string()});
         if env::args().any(|argument| argument == "--mcp") {
@@ -61,13 +98,21 @@ fn run() -> Result<()> {
                 println!(
                     "atk-ui-cli [--project DIR] [--session ID] [--batch] [--file FILE | --input FILE | --command JSON] [--output FILE]\nSend one JSON command or an array via stdin. Use --batch to require an array. Use --output for a single export command. Send {{\"command\":\"help\"}} for command discovery."
                 );
-                println!("Use --mcp to serve MCP over stdio or --commands for machine-readable help.");
+                println!("Use --project DIR --responsive CONFIG.json for offline browser checks.\nUse --mcp to serve MCP over stdio or --commands for machine-readable help.");
                 println!("Use batch_submit, batch_status, and editor_lease for reconnectable session jobs.");
                 println!("Use --debug to record requests, replies, and saved session state. Use --replay FILE to read a recording.");
                 return Ok(());
             }
             "--version" | "-V" => {
                 build_identity::print_version()?;
+                return Ok(());
+            }
+            "--responsive" => {
+                let config=args.next().ok_or("expected project-relative JSON config")?;
+                if args.next().is_some(){return Err("--responsive CONFIG must be last".into());}
+                let status=std::process::Command::new("node").current_dir(&project)
+                    .args(["-e",include_str!("../tools/responsive.cjs"),"--",&config]).status()?;
+                if !status.success(){return Err("responsive inspection failed".into());}
                 return Ok(());
             }
             "--project" => {
