@@ -2,6 +2,24 @@
 
 [Installation](../README.md#install)
 
+## Authoring workflow
+
+Use `session_manifest` to find the affected screen and its assets. Use `session_inspect` for the design and revision needed to edit it. Preview at the destination size with realistic content.
+
+- Pass `--session ID` for session commands. Use `session_start` with a fresh ID for a new mockup or `session_duplicate` to branch an existing design.
+- Use `element_patch` for targeted edits and `component_element_patch` for changes shared by component instances. Geometry uses design pixels. Later elements paint above earlier ones.
+- Put `expectedRevision` on writes that depend on inspected state. Use a `batch` command for related edits that must commit together and put the revision guard on the batch itself. Use the dynamic MCP `batch` tool, fixed-target `run_batch` or a CLI JSON array for ordered commands with known inputs. Earlier successful steps remain applied if a later step fails. Check the replies before retrying.
+- Use `batch_submit` with a stable `id` and native `commands` for long edits, renders, or exports. Keep `--project` and `--session` the same when polling `batch_status`. If acknowledgement is lost, check status or repeat the same ID and commands. Fetch individual replies by their one-based `reply` index. If a job is interrupted, inspect the saved design and receipts before resubmitting any work.
+- Use `session_validate` after authoring changes. Flow edges must match actions that reach their destination frames.
+- Use `session_render` with `format: "png"` and a fresh `path` for visual review. Select `screen` for an authored screen or `frame` to replay a saved flow path. Open the PNG when visual evidence matters.
+- Use `preview_action` with a target from the default JSON render to exercise a transition or control. Use `preview_reset` to return the CLI preview to the entry state. Design edits invalidate the CLI preview.
+- Use `session_export` with a fresh `.html` path when an offline preview is requested.
+- Set `path` on each background export and resolve relative paths from the project root. Use `editor_lease` to renew or pin a job host during a long editing session or close it after the active job drains.
+
+For a stateful instrument in the source checkout, use `tools/instrument.py` and `tools/README.md` to replay telemetry, measure text in physical units and compare with an aligned reference crop. Check the actual seated projection separately.
+
+For browser breakpoints read `responsive`. For a two-screen walkthrough read `quickstart`.
+
 ## Quickstart
 
 In a fresh project directory, create a two-screen workspace with a button that opens **Details**. The flow board uses an empty action path for **Overview** and replays `open-details` for **Details**.
@@ -188,6 +206,16 @@ open the originals directly.
 The reviewer compares the images and reports evidence, priorities, and
 uncertainties. The command does not generate a pixel diff, similarity score,
 or pass/fail verdict.
+
+## Responsive browser review
+
+For local web projects run `atk ui --responsive responsive.json` from the project root. Use Node with Playwright and Chromium installed, or set ATK_PLAYWRIGHT to the module path and ATK_CHROMIUM to the executable. Standalone usage is `atk-ui-cli --project DIR --responsive responsive.json`.
+
+```json
+{"file":"index.html","min":320,"max":1440,"step":1,"height":900,"views":[{"hash":"gallery","ready":".card"}],"overflow":".card,.label","alignment":[{"container":".card","child":"img","top":0,"tolerance":1}]}
+```
+
+Choose selectors that express the intended layout. Omit top to compare sibling offsets. Views can override alignment. Inspect the first capture per failing range in the temporary directory. Failure exits nonzero. Use targeted interaction tests for state changes and review representative screenshots for visual quality.
 
 ## CLI command conventions
 

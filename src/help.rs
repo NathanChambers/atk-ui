@@ -4,7 +4,9 @@ const GUIDE: &str = include_str!("../docs/usage.md");
 
 pub fn execute(request: &Value, mut catalog: Value) -> Result<Value, String> {
     let topics = json!({
-        "workflow": "Quickstart",
+        "workflow": "Authoring workflow",
+        "quickstart": "Quickstart",
+        "responsive": "Responsive browser review",
         "command-api": "Usage and command reference",
         "brief-checks": "Check a brief",
         "batch-commands": "CLI command conventions",
