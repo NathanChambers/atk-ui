@@ -9,7 +9,7 @@ When project intent or source paths are missing and Workspace is available, run 
 
 Use `session_manifest` to find the affected screen and its assets. Use `session_inspect` for the design and revision needed to edit it. Preview at the destination size with realistic content.
 
-Use `atk-ui-cli --project DIR --session ID` when choosing or switching targets during a task. Use MCP tools already attached to the intended project and session when available. Follow an explicit user preference for either transport. If atk-ui cannot perform a required operation, explain the limitation and ask before switching to external authoring.
+With dynamic MCP, call `select_workspace` with the absolute project root and session. For a new session set `create:true` and follow with the native creation command. Use `schema` for discovery, `execute` with a native JSON command in `request`, and `preview` for inline images. To switch projects call `select_workspace` again. Follow an explicit user preference for either transport. If atk-ui cannot perform a required operation, explain the limitation and ask before switching to external authoring.
 
 ## Physical displays
 
@@ -20,7 +20,7 @@ For a stateful instrument in the source checkout, use `tools/instrument.py` and 
 - Check `atk-ui-cli --help` and `atk-ui --help`. If the tools are unavailable on PATH, run `cargo build --locked` in the atk-ui source checkout and use its `target/debug` binaries (`.exe` on Windows).
 - Run the tools from the intended project directory or pass `--project DIR`. Use `project_list` to find saved sessions under `.ui/sessions/`.
 - Pass `--session ID` for session commands. Use `session_start` with a fresh ID for a new mockup or `session_duplicate` to branch an existing design.
-- When configuring a stdio MCP host, launch `atk-ui-cli --mcp --project DIR --session ID`. Use a separate process for each MCP target.
+- For a fixed stdio MCP target, launch `atk-ui-cli --mcp --project DIR --session ID`. Use a separate process for each MCP target.
 
 ## Inspect and edit
 
